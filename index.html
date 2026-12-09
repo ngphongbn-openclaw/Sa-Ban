@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Sa bàn 7 người</title>
+<meta name="description" content="Sa bàn chiến thuật bóng đá sân 7 người: kéo thả cầu thủ, chọn sơ đồ, vẽ mũi tên, chạy các bước di chuyển.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#0e3020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sa bàn">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bảng chiến thuật của HLV bóng đá trẻ, rõ ràng, to, dễ chạm.
+   IDEA: tấm sa bàn sân cỏ thật, nam châm cầu thủ đặt trên đó.
+   PICTURE: sân cỏ ngang chiếm gần hết màn hình, cầu thủ là nam châm tròn màu tuyến.
+   COLOUR+TYPE: xanh cỏ đậm, vàng nhấn, đỏ/tím/xanh dương/vàng theo tuyến; Be Vietnam Pro.
+   LAYOUT: thanh công cụ trên, sân ở giữa, thanh các bước bên dưới. */
+:root{color-scheme:light dark;--bg:#123d27;--bar:#0e3020;--ink:#fff;--soft:#cfe7d8;--yel:#ffd54a;--btn:#1d5a3b;--btnOn:#ffd54a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:600 16px/1.3 'Be Vietnam Pro',system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--btn);min-height:44px;padding:0 14px;cursor:pointer;white-space:nowrap}
+button.on{background:var(--btnOn);color:#12233d}
+button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:var(--bar)}
+.ttl{font-weight:800;font-size:18px;margin-right:6px}
+.grp{display:flex;gap:4px;background:rgba(255,255,255,.06);border-radius:14px;padding:3px}
+.grp button{min-height:40px;padding:0 12px}
+.bar>button{padding:0 12px}
+@media(max-width:1320px){.ttl{display:none}.bar{gap:6px;padding:8px}.bar>button,.grp button{padding:0 10px;font-size:15px}}
+.sp{flex:1}
+.fieldwrap{flex:1;position:relative;min-height:0}
+#pitch{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.steps{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bar);overflow-x:auto}
+.chip{background:rgba(255,255,255,.1)}
+.steps>*,#chips>*{flex:none}.hint{white-space:nowrap}
+@media(max-width:1399px){#tip{display:none}}
+.chip.cur{background:var(--yel);color:#12233d}
+.hint{font-size:13px;color:var(--soft);font-weight:500}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#12233d;color:#fff;padding:10px 18px;border-radius:12px;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:30}
+.toast.show{opacity:1}
+.sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.sheetbg.open{display:flex}
+.sheet{background:#fff;color:#12233d;border-radius:20px;width:min(720px,100%);max-height:90vh;overflow:auto;padding:20px}
+.sheet h2{margin:0 0 4px;font-size:22px;font-weight:800}
+.sheet p{margin:0 0 14px;color:#4a5568;font-weight:500;font-size:15px}
+.roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.pl{display:flex;align-items:center;gap:10px;background:#eef1f5;color:#12233d;text-align:left;padding:8px 10px;min-height:56px;white-space:normal}
+.pl b{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:38px;border-radius:10px;background:#a50e26;color:#ffd54a;font-weight:800}
+.pl small{display:block;font-size:12px;color:#6b7280;font-weight:500}
+.pl.sel{outline:3px solid #ffd54a;background:#fff8dc}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.sheet .gray{background:#e3e9f1;color:#12233d}
+.sheet .dark{background:#12233d;color:#fff}
+.sheet input{font:inherit;font-size:16px;flex:1;min-width:180px;min-height:44px;border:2px solid #cbd2dc;border-radius:12px;padding:0 12px;color:#12233d}
+.list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.item{display:flex;align-items:center;gap:8px;background:#f3f5f8;border-radius:12px;padding:6px 6px 6px 12px}
+.item span{flex:1;font-weight:700}
+.sheet .item input{flex:1;min-height:40px;min-width:0}.sheet .item .no{flex:0 0 80px}
+.item em{font-style:normal;font-size:12px;color:#6b7280;font-weight:500;display:block}
+h3{margin:18px 0 4px;font-size:16px}
+</style>
+<div class="app">
+  <div class="bar">
+    <span class="ttl">Sa bàn 7 người</span>
+    <button id="bTeam" style="background:#fff;color:#12233d">Đội</button>
+    <div class="grp" id="fGrp"><button data-f="2112">2-1-1-2</button><button data-f="321">3-2-1</button><button data-f="312">3-1-2</button><button data-f="231">2-3-1</button></div>
+    <div class="grp" id="lGrp"><button data-l="name">Tên</button><button data-l="pos">Vị trí</button></div>
+    <button id="bZone">Vùng</button>
+    <button id="bOpp">Đối thủ</button>
+    <button id="bBall">Bóng</button>
+    <button id="bDraw">Vẽ mũi tên</button>
+    <button id="bClear">Xóa vẽ</button>
+    <span class="sp"></span>
+    <button id="bSave">Tình huống</button>
+  </div>
+  <div class="fieldwrap"><svg id="pitch" viewBox="0 0 1400 1000" preserveAspectRatio="xMidYMid meet" aria-label="Sân bóng 7 người"></svg></div>
+  <div class="steps">
+    <span class="hint">Các bước:</span>
+    <div id="chips" style="display:flex;gap:6px"></div>
+    <button id="bAdd">+ Thêm bước</button>
+    <button id="bDel">Xóa bước</button>
+    <button id="bPlay" style="background:var(--yel);color:#12233d;font-weight:800">▶ Chạy</button>
+    <button id="bAuto">Mũi tên tự động</button>
+    <span class="hint" id="tip">Chạm vào cầu thủ để chọn bạn đá vị trí đó · Kéo để di chuyển</span>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="sheetbg" id="teamBg"><div class="sheet" role="dialog" aria-modal="true">
+  <h2>Quản lý đội</h2><p>Tạo đội, thêm cầu thủ, rồi chạm vào vị trí trên sân để xếp người. Dữ liệu lưu trên chính thiết bị này.</p>
+  <div class="row" style="margin-top:0" id="teamTabs"></div>
+  <div class="row"><input id="teamName" maxlength="40" placeholder="Tên đội"><button class="gray" id="teamNew">+ Đội mới</button><button class="gray" id="teamDelBtn">Xóa đội này</button></div>
+  <h3>Cầu thủ (<span id="plCount">0</span>)</h3>
+  <div class="list" id="plList"></div>
+  <div class="row"><input id="plName" maxlength="30" placeholder="Tên cầu thủ"><input id="plNo" inputmode="numeric" maxlength="3" placeholder="Số áo" style="flex:0 0 110px;min-width:0"><button class="dark" id="plAdd">Thêm</button></div>
+  <h3>Nạp nhanh cả danh sách</h3>
+  <p style="margin-bottom:8px">Dán mỗi dòng một bạn, ví dụ: <b>Minh Nhật - 1</b> hoặc <b>7 Nhật Nam</b>. Không có số áo thì chỉ cần ghi tên.</p>
+  <textarea id="bulk" rows="5" style="width:100%;font:inherit;font-size:16px;border:2px solid #cbd2dc;border-radius:12px;padding:10px;color:#12233d" placeholder="Minh Nhật - 1&#10;Anh Khoa - 6&#10;Nhật Nam - 7"></textarea>
+  <div class="row"><button class="dark" id="bulkAdd">Nạp thêm vào đội</button><button class="gray" id="bulkReplace">Thay toàn bộ danh sách</button><span class="sp"></span><button class="dark" id="teamClose">Xong</button></div>
+</div></div>
+<div class="sheetbg" id="pickBg"><div class="sheet" role="dialog" aria-modal="true">
+  <h2 id="pickT">Chọn cầu thủ</h2><p id="pickP">Chọn bạn đá vị trí này. Chọn bạn đang ở vị trí khác thì 2 bạn đổi chỗ cho nhau.</p>
+  <div class="roster" id="roster"></div>
+  <div class="row"><button class="gray" id="pickNone">Để trống, chỉ ghi vị trí</button><button class="gray" id="pickTeam">Quản lý đội</button><span class="sp"></span><button class="dark" id="pickClose">Đóng</button></div>
+</div></div>
+<div class="sheetbg" id="saveBg"><div class="sheet" role="dialog" aria-modal="true">
+  <h2>Tình huống</h2><p>Lưu cách xếp hiện tại (sơ đồ, người, các bước, mũi tên) để mở lại sau. Dữ liệu lưu trên chính thiết bị này.</p>
+  <div class="row" style="margin-top:0"><input id="saveName" placeholder="Tên tình huống, ví dụ: Phản công cánh trái" maxlength="60"><button class="dark" id="saveDo">Lưu</button></div>
+  <h3>Đã lưu</h3><div class="list" id="savedList"></div>
+  <h3>Mẫu có sẵn</h3><div class="list" id="presetList"></div>
+  <div class="row"><button class="gray" id="bReset">Xếp lại vị trí cơ bản</button><span class="sp"></span><button class="dark" id="saveClose">Đóng</button></div>
+</div></div>
+<script>window.SABAN_CFG={"key": "saban-pub", "seed": null};</script>
+<script>
+{
+const CFG=window.SABAN_CFG||{key:'saban-pub',seed:null};
+const COL={fw:'#d93a3f',mf:'#7c4dcc',df:'#2f6fd6',gk:'#ffd54a'};
+const ZONE={fw:[300,260],mf:[270,320],df:[250,300],gk:[200,460]};
+const P=(x,y)=>[50+(1300-y)/1060*1300,50+(x-70)/940*900];
+const F={
+ '2112':{name:'2-1-1-2',slots:[['LW','TĐT','Tiền đạo cánh trái','fw'],['RW','TĐP','Tiền đạo cánh phải','fw'],['CAM','TVTC','Tiền vệ tấn công','mf'],['CM','TVG','Tiền vệ giữa','mf'],['LB','HVT','Hậu vệ trái','df'],['RB','HVP','Hậu vệ phải','df'],['GK','TM','Thủ môn','gk']],
+  assign:{GK:1,LB:12,RB:6,CM:10,CAM:9,LW:7,RW:19},
+  steps:[['Cơ bản',{LW:[300,430],RW:[780,430],CAM:[540,590],CM:[540,836],LB:[300,996],RB:[780,996],GK:[540,1158]},[540,770]],
+   ['Phòng thủ',{LW:[230,880],RW:[850,880],CAM:[540,760],CM:[540,960],LB:[380,1056],RB:[700,1056],GK:[540,1180]},[470,1000]],
+   ['Trung hòa',{LW:[220,560],RW:[860,560],CAM:[540,600],CM:[540,820],LB:[260,970],RB:[820,970],GK:[540,1160]},[540,780]],
+   ['Tấn công',{LW:[200,330],RW:[880,330],CAM:[540,470],CM:[540,700],LB:[240,760],RB:[840,760],GK:[540,1120]},[330,300]]]},
+ '321':{name:'3-2-1',slots:[['ST','TĐ','Tiền đạo','fw'],['LM','TVT','Tiền vệ cánh trái','mf'],['RM','TVP','Tiền vệ cánh phải','mf'],['LB','HVT','Hậu vệ trái','df'],['CB','TRV','Trung vệ','df'],['RB','HVP','Hậu vệ phải','df'],['GK','TM','Thủ môn','gk']],
+  assign:{GK:1,LB:12,CB:10,RB:6,LM:7,RM:19,ST:9},
+  steps:[['Cơ bản',{ST:[540,460],LM:[300,700],RM:[780,700],LB:[260,1000],CB:[540,1010],RB:[820,1000],GK:[540,1158]},[540,770]],
+   ['Phòng thủ',{ST:[540,780],LM:[250,900],RM:[830,900],LB:[300,1080],CB:[540,1060],RB:[780,1080],GK:[540,1200]},[470,1000]],
+   ['Tấn công',{ST:[540,330],LM:[220,420],RM:[860,420],LB:[250,820],CB:[540,900],RB:[830,820],GK:[540,1120]},[400,300]]]},
+ '312':{name:'3-1-2',slots:[['LF','TĐT','Tiền đạo trái','fw'],['RF','TĐP','Tiền đạo phải','fw'],['CM','TVG','Tiền vệ giữa','mf'],['LB','HVT','Hậu vệ trái','df'],['CB','TRV','Trung vệ','df'],['RB','HVP','Hậu vệ phải','df'],['GK','TM','Thủ môn','gk']],
+  assign:{GK:1,LB:12,CB:10,RB:6,CM:9,LF:7,RF:19},
+  steps:[['Cơ bản',{LF:[380,420],RF:[700,420],CM:[540,680],LB:[260,1000],CB:[540,1010],RB:[820,1000],GK:[540,1158]},[540,770]],
+   ['Phòng thủ',{LF:[330,720],RF:[750,720],CM:[540,900],LB:[300,1080],CB:[540,1060],RB:[780,1080],GK:[540,1200]},[470,1000]],
+   ['Tấn công',{LF:[330,320],RF:[750,320],CM:[540,520],LB:[220,800],CB:[540,900],RB:[860,800],GK:[540,1120]},[450,300]]]},
+ '231':{name:'2-3-1',slots:[['ST','TĐ','Tiền đạo','fw'],['LM','TVT','Tiền vệ trái','mf'],['CM','TVG','Tiền vệ giữa','mf'],['RM','TVP','Tiền vệ phải','mf'],['LB','HVT','Hậu vệ trái','df'],['RB','HVP','Hậu vệ phải','df'],['GK','TM','Thủ môn','gk']],
+  assign:{GK:1,LB:12,RB:6,CM:10,LM:7,RM:19,ST:9},
+  steps:[['Cơ bản',{ST:[540,420],LM:[220,660],CM:[540,700],RM:[860,660],LB:[330,1000],RB:[750,1000],GK:[540,1158]},[540,770]],
+   ['Phòng thủ',{ST:[540,760],LM:[230,900],CM:[540,920],RM:[850,900],LB:[380,1070],RB:[700,1070],GK:[540,1190]},[470,1000]],
+   ['Tấn công',{ST:[540,320],LM:[200,420],CM:[540,560],RM:[880,420],LB:[280,820],RB:[800,820],GK:[540,1120]},[400,300]]]}
+};
+const OPP0=[[1300,500],[1150,280],[1150,500],[1150,720],[960,330],[960,670],[820,500]];
+const KEY=CFG.key,KEYC=CFG.key+'-current',KT=CFG.key+'-teams';
+const $=id=>document.getElementById(id);
+const svg=$('pitch');
+const clone=o=>JSON.parse(JSON.stringify(o));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let TEAMS=[],TID=null;
+const uid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+try{const d=JSON.parse(localStorage.getItem(KT));if(d&&d.teams&&d.teams.length){TEAMS=d.teams;TID=d.active}}catch(e){}
+if(!TEAMS.length){TEAMS=[CFG.seed?clone(CFG.seed):{id:'t1',name:'Đội của tôi',players:[]}]}
+if(!TEAMS.find(t=>t.id===TID))TID=TEAMS[0].id;
+function saveTeams(){try{localStorage.setItem(KT,JSON.stringify({teams:TEAMS,active:TID}))}catch(e){}}
+const team=()=>TEAMS.find(t=>t.id===TID)||TEAMS[0];
+const plById=id=>team().players.find(p=>p.id===id);
+function defAssign(f){const a={},t=team();if(!t.seed)return a;for(const k in F[f].assign){const p=t.players.find(p=>String(p.no)===String(F[f].assign[k]));if(p)a[k]=p.id}return a}
+function asg(){const k=TID+'|'+S.f;if(!S.assign[k])S.assign[k]=defAssign(S.f);return S.assign[k]}
+function presetSteps(f){return F[f].steps.map(([n,pos,b])=>{const p={};for(const k in pos)p[k]=P(...pos[k]);return{name:n,pos:p,opp:clone(OPP0),ball:P(...b)}})}
+let S={f:'2112',assign:{},steps:presetSteps('2112'),cur:0,arrows:[],label:'name',zones:true,opp:false,ball:true,draw:false,auto:true};
+let ghost=null,anim=null,drawing=null;
+try{const c=JSON.parse(localStorage.getItem(KEYC));if(c&&c.steps&&c.steps.length&&F[c.f]){S={...S,...c,draw:false,assign:c.assign&&!Array.isArray(c.assign)&&Object.keys(c.assign).every(k=>k.includes('|'))?c.assign:{}};S.cur=Math.min(S.cur||0,S.steps.length-1)}}catch(e){}
+const st=()=>S.steps[S.cur];
+function persist(){try{localStorage.setItem(KEYC,JSON.stringify(S))}catch(e){}}
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),1800)}
+
+function field(){
+ let s='<defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffd54a"/></marker></defs>';
+ for(let i=0;i<10;i++)s+=`<rect x="${50+i*130}" y="50" width="130" height="900" fill="${i%2?'#2f8452':'#2b7a4b'}"/>`;
+ const L='stroke="rgba(255,255,255,.9)" stroke-width="4" fill="none"';
+ s+=`<rect x="50" y="50" width="1300" height="900" ${L}/><line x1="700" y1="50" x2="700" y2="950" ${L}/><circle cx="700" cy="500" r="95" ${L}/><circle cx="700" cy="500" r="7" fill="#fff"/>`;
+ s+=`<rect x="50" y="280" width="180" height="440" ${L}/><rect x="50" y="400" width="62" height="200" ${L}/><rect x="1170" y="280" width="180" height="440" ${L}/><rect x="1288" y="400" width="62" height="200" ${L}/>`;
+ s+=`<rect x="28" y="440" width="22" height="120" ${L}/><rect x="1350" y="440" width="22" height="120" ${L}/>`;
+ s+='<text x="60" y="980" font-size="22" fill="#cfe7d8" font-weight="700">◀ Sân nhà</text><text x="1340" y="980" font-size="22" fill="#cfe7d8" font-weight="700" text-anchor="end">Hướng tấn công ▶</text>';
+ return s;
+}
+const FIELD=field();
+function render(){
+ const f=F[S.f],s=st(),A=asg();
+ let z='',g='',a='',t='';
+ if(S.zones)for(const [id,,,k] of f.slots){const [x,y]=s.pos[id],[w,h]=ZONE[k];const x0=Math.max(50,Math.min(1350-w,x-w/2)),y0=Math.max(50,Math.min(950-h,y-h/2));z+=`<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="26" fill="${COL[k]}" fill-opacity=".28" stroke="${COL[k]}" stroke-opacity=".9" stroke-width="3" stroke-dasharray="10 7"/>`}
+ if(ghost)for(const [id] of f.slots){const [gx,gy]=ghost[id],[x,y]=s.pos[id];if(Math.hypot(x-gx,y-gy)>40){g+=`<circle cx="${gx}" cy="${gy}" r="32" fill="rgba(255,255,255,.1)" stroke="rgba(255,255,255,.8)" stroke-width="3" stroke-dasharray="8 6"/>`;if(S.auto)a+=arrowLine(gx,gy,x,y,true)}}
+ for(const [x1,y1,x2,y2] of S.arrows)a+=arrowLine(x1,y1,x2,y2,false);
+ if(drawing)a+=arrowLine(...drawing,false);
+ if(S.opp)s.opp.forEach(([x,y],i)=>{t+=`<g data-o="${i}" style="cursor:grab"><circle cx="${x}" cy="${y}" r="30" fill="#f4f4f4" stroke="#12233d" stroke-width="4"/><text x="${x}" y="${y+8}" text-anchor="middle" font-size="22" font-weight="800" fill="#12233d">${i+1}</text></g>`});
+ for(const [id,ab,,k] of f.slots){const [x,y]=s.pos[id],pl=A[id]?plById(A[id]):null;const fg=k==='gk'?'#12233d':'#fff';
+  const inner=S.label==='name'&&pl&&pl.no!==''&&pl.no!=null?pl.no:ab;const fs=String(inner).length>3?20:24;
+  t+=`<g data-p="${id}" style="cursor:grab"><circle cx="${x}" cy="${y}" r="36" fill="${COL[k]}" stroke="#fff" stroke-width="5"/><text x="${x}" y="${y+fs*.36}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${fg}">${esc(inner)}</text>`;
+  const lab=S.label==='name'?(pl?pl.n:ab):null;
+  if(lab){const w=lab.length*12+28;t+=`<rect x="${x-w/2}" y="${y+42}" width="${w}" height="34" rx="10" fill="#fff"/><text x="${x}" y="${y+66}" text-anchor="middle" font-size="20" font-weight="800" fill="#12233d">${esc(lab)}</text>`}
+  t+='</g>'}
+ if(S.ball){const [x,y]=s.ball;t+=`<g data-b="1" style="cursor:grab"><circle cx="${x}" cy="${y}" r="20" fill="#fff" stroke="#12233d" stroke-width="3"/><path d="M${x} ${y-9}l8 6-3 9h-10l-3-9z" fill="#12233d"/></g>`}
+ svg.innerHTML=FIELD+z+g+a+t;
+}
+function arrowLine(x1,y1,x2,y2,auto){const d=Math.hypot(x2-x1,y2-y1);if(d<20)return'';const ux=(x2-x1)/d,uy=(y2-y1)/d,o=auto?40:0,e=auto?46:6;
+ return `<line x1="${x1+ux*o}" y1="${y1+uy*o}" x2="${x2-ux*e}" y2="${y2-uy*e}" stroke="#ffd54a" stroke-width="${auto?7:8}" stroke-linecap="round" ${auto?'stroke-opacity=".9"':''} marker-end="url(#ah)"/>`}
+function ui(){
+ document.querySelectorAll('#fGrp button').forEach(b=>b.classList.toggle('on',b.dataset.f===S.f));
+ document.querySelectorAll('#lGrp button').forEach(b=>b.classList.toggle('on',b.dataset.l===S.label));
+ $('bZone').classList.toggle('on',S.zones);$('bOpp').classList.toggle('on',S.opp);$('bBall').classList.toggle('on',S.ball);$('bDraw').classList.toggle('on',S.draw);$('bAuto').classList.toggle('on',S.auto);
+ $('chips').innerHTML=S.steps.map((s,i)=>`<button class="chip${i===S.cur?' cur':''}" data-i="${i}">${i+1}. ${esc(s.name)}</button>`).join('');
+ $('bPlay').textContent=(playing||anim)?'■ Dừng':'▶ Chạy';
+ $('tip').textContent=S.draw?'Đang vẽ: kéo ngón tay trên sân để vẽ mũi tên':'Chạm vào cầu thủ để chọn bạn đá vị trí đó · Kéo để di chuyển';
+}
+function all(){render();ui();persist()}
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+function goTo(i,animate=true,done){
+ if(anim){cancelAnimationFrame(anim);anim=null}const from=clone(st()),to=S.steps[i];
+ if(!animate||i===S.cur){S.cur=i;ghost=null;all();done&&done();return}
+ const t0=performance.now(),D=1000,target=clone(to);S.cur=i;ghost=from.pos;
+ const lerp=(a,b,u)=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];
+ const tick=n=>{const u=ease(Math.min(1,(n-t0)/D));for(const k in target.pos)to.pos[k]=lerp(from.pos[k]||target.pos[k],target.pos[k],u);to.opp=target.opp.map((p,j)=>lerp(from.opp[j]||p,p,u));to.ball=lerp(from.ball,target.ball,u);render();
+  if(u<1)anim=requestAnimationFrame(tick);else{Object.assign(to,target);anim=null;all();done&&done()}};
+ anim=requestAnimationFrame(tick);ui();
+}
+let playing=false,playT=null;
+function stop(r=true){if(anim){cancelAnimationFrame(anim);anim=null}clearTimeout(playT);if(playing){playing=false}if(r)ui()}
+function play(){
+ if(playing||anim){stop();all();return}
+ if(S.steps.length<2){toast('Cần ít nhất 2 bước để chạy');return}
+ playing=true;goTo(0,false);let i=0;
+ const next=()=>{if(!playing)return;i++;if(i>=S.steps.length){playing=false;ui();return}goTo(i,true,()=>{if(playing)playT=setTimeout(next,1400)})};
+ playT=setTimeout(next,900);$('bPlay').textContent='■ Dừng';
+}
+function pt(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const m=svg.getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0}}
+const clampP=(x,y)=>[Math.max(30,Math.min(1370,x)),Math.max(30,Math.min(970,y))];
+let drag=null;
+svg.addEventListener('pointerdown',e=>{
+ if(playing||anim)stop();
+ const q=pt(e),gEl=e.target.closest('g');
+ if(S.draw){drawing=[q.x,q.y,q.x,q.y];svg.setPointerCapture(e.pointerId);render();return}
+ if(!gEl)return;
+ const kind=gEl.dataset.p?'p':gEl.dataset.o?'o':gEl.dataset.b?'b':null;if(!kind)return;
+ const s=st(),id=gEl.dataset.p||+gEl.dataset.o;const cur=kind==='p'?s.pos[id]:kind==='o'?s.opp[id]:s.ball;
+ drag={kind,id,dx:cur[0]-q.x,dy:cur[1]-q.y,sx:e.clientX,sy:e.clientY,moved:false};svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',e=>{
+ const q=pt(e);
+ if(drawing){drawing[2]=q.x;drawing[3]=q.y;render();return}
+ if(!drag)return;
+ if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<8)return;
+ drag.moved=true;ghost=null;const s=st(),p=clampP(q.x+drag.dx,q.y+drag.dy);
+ if(drag.kind==='p')s.pos[drag.id]=p;else if(drag.kind==='o')s.opp[drag.id]=p;else s.ball=p;render();
+});
+function endPtr(){
+ if(drawing){const [a,b,c,d]=drawing;drawing=null;if(Math.hypot(c-a,d-b)>30)S.arrows.push([a,b,c,d]);all();return}
+ if(!drag)return;const d=drag;drag=null;
+ if(!d.moved&&d.kind==='p')openPick(d.id);else all();
+}
+svg.addEventListener('pointerup',endPtr);svg.addEventListener('pointercancel',endPtr);
+
+let pickId=null;
+function openPick(id){
+ pickId=id;const f=F[S.f],slot=f.slots.find(s=>s[0]===id),A=asg(),T=team();
+ $('pickT').textContent=`Chọn cầu thủ: ${slot[2]} (${slot[1]})`;
+ const where={};for(const k in A)if(A[k]!=null)where[A[k]]=k;
+ $('roster').innerHTML=T.players.length?T.players.map(p=>{const i=p.id,w=where[i];const ws=w&&w!==id?f.slots.find(s=>s[0]===w)[1]:'';
+  return `<button class="pl${A[id]===i?' sel':''}" data-r="${esc(i)}"><b>${esc(p.no===''||p.no==null?'–':p.no)}</b><span>${esc(p.n)}${ws?`<small>đang đá ${ws}</small>`:A[id]===i?'<small>đang chọn</small>':''}</span></button>`}).join(''):'<p style="grid-column:1/-1">Đội <b>'+esc(T.name)+'</b> chưa có cầu thủ. Bấm <b>Quản lý đội</b> để thêm hoặc nạp danh sách.</p>';
+ $('pickBg').classList.add('open');
+}
+$('roster').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=b.dataset.r,A=asg();
+ const other=Object.keys(A).find(k=>A[k]===r&&k!==pickId);if(other)A[other]=A[pickId]??null;A[pickId]=r;$('pickBg').classList.remove('open');all()});
+$('pickNone').onclick=()=>{asg()[pickId]=null;$('pickBg').classList.remove('open');all()};
+$('pickClose').onclick=()=>$('pickBg').classList.remove('open');
+document.querySelectorAll('.sheetbg').forEach(bg=>bg.addEventListener('click',e=>{if(e.target===bg)bg.classList.remove('open')}));
+
+function loadPreset(f){stop(false);S.f=f;S.steps=presetSteps(f);S.cur=0;S.arrows=[];ghost=null;all()}
+$('fGrp').onclick=e=>{const b=e.target.closest('[data-f]');if(!b||b.dataset.f===S.f)return;loadPreset(b.dataset.f);toast('Đã chuyển sơ đồ '+F[S.f].name)};
+$('lGrp').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;S.label=b.dataset.l;all()};
+$('bZone').onclick=()=>{S.zones=!S.zones;all()};
+$('bOpp').onclick=()=>{S.opp=!S.opp;all()};
+$('bBall').onclick=()=>{S.ball=!S.ball;all()};
+$('bDraw').onclick=()=>{S.draw=!S.draw;all()};
+$('bClear').onclick=()=>{S.arrows=[];all();toast('Đã xóa mũi tên')};
+$('bAuto').onclick=()=>{S.auto=!S.auto;all()};
+$('chips').onclick=e=>{const b=e.target.closest('[data-i]');if(b){stop(false);goTo(+b.dataset.i)}};
+$('bAdd').onclick=()=>{stop(false);const n=clone(st());n.name='Bước '+(S.steps.length+1);S.steps.splice(S.cur+1,0,n);S.cur++;ghost=null;all();toast('Đã thêm bước, kéo cầu thủ tới vị trí mới')};
+$('bDel').onclick=()=>{if(S.steps.length<2){toast('Phải giữ lại ít nhất 1 bước');return}S.steps.splice(S.cur,1);S.cur=Math.max(0,S.cur-1);ghost=null;all()};
+$('bPlay').onclick=play;
+
+function saved(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}}
+function renderSaved(){
+ const L=saved();
+ $('savedList').innerHTML=L.length?L.map((s,i)=>`<div class="item"><span>${esc(s.name)}<em>Sơ đồ ${esc(F[s.f]?.name||'')} · ${s.steps.length} bước · ${esc(s.at)}</em></span><button class="dark" data-ld="${i}">Mở</button><button class="gray" data-rm="${i}">Xóa</button></div>`).join(''):'<p style="margin:4px 0">Chưa có tình huống nào được lưu.</p>';
+ $('presetList').innerHTML=Object.keys(F).map(f=>`<div class="item"><span>Sơ đồ ${F[f].name}<em>${F[f].steps.map(s=>s[0]).join(' → ')}</em></span><button class="dark" data-pr="${f}">Mở</button></div>`).join('');
+}
+$('bSave').onclick=()=>{renderSaved();$('saveName').value='';$('saveBg').classList.add('open')};
+$('saveClose').onclick=()=>$('saveBg').classList.remove('open');
+$('saveDo').onclick=()=>{const n=$('saveName').value.trim();if(!n){$('saveName').focus();toast('Nhập tên tình huống trước');return}
+ const d=new Date(),at=`${d.getDate()}/${d.getMonth()+1} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+ const L=saved();L.unshift({name:n,at,f:S.f,tid:TID,assign:clone(S.assign),steps:clone(S.steps),arrows:clone(S.arrows)});
+ try{localStorage.setItem(KEY,JSON.stringify(L));toast('Đã lưu: '+n)}catch(e){toast('Thiết bị không cho lưu')}renderSaved();$('saveName').value=''};
+$('savedList').onclick=e=>{const L=saved(),ld=e.target.closest('[data-ld]'),rm=e.target.closest('[data-rm]');
+ if(ld){const s=L[+ld.dataset.ld];stop(false);S.f=s.f;if(s.tid&&TEAMS.find(t=>t.id===s.tid)){TID=s.tid;saveTeams()}S.assign={...S.assign,...(s.tid?clone(s.assign):{})};S.steps=clone(s.steps);S.arrows=clone(s.arrows||[]);S.cur=0;ghost=null;all();$('saveBg').classList.remove('open');toast('Đã mở: '+s.name)}
+ if(rm){L.splice(+rm.dataset.rm,1);try{localStorage.setItem(KEY,JSON.stringify(L))}catch(e){}renderSaved()}};
+$('presetList').onclick=e=>{const b=e.target.closest('[data-pr]');if(!b)return;loadPreset(b.dataset.pr);$('saveBg').classList.remove('open');toast('Đã mở mẫu '+F[S.f].name)};
+$('bReset').onclick=()=>{const p=presetSteps(S.f)[0];Object.assign(st(),{pos:p.pos,opp:p.opp,ball:p.ball});ghost=null;all();$('saveBg').classList.remove('open')};
+function teamUI(){$('bTeam').textContent=team().name}
+function renderTeam(){const T=team();
+ $('teamTabs').innerHTML=TEAMS.map(t=>`<button class="${t.id===TID?'dark':'gray'}" data-t="${esc(t.id)}">${esc(t.name)} (${t.players.length})</button>`).join('');
+ $('teamName').value=T.name;$('plCount').textContent=T.players.length;
+ $('plList').innerHTML=T.players.length?T.players.map(p=>`<div class="item" data-id="${esc(p.id)}"><input class="no" value="${esc(p.no??'')}" inputmode="numeric" maxlength="3" aria-label="Số áo" data-k="no"><input value="${esc(p.n)}" maxlength="30" aria-label="Tên" data-k="n"><button class="gray" data-del="1">Xóa</button></div>`).join(''):'<p style="margin:4px 0">Chưa có cầu thủ nào.</p>';
+ teamUI()}
+function parseLines(txt){const out=[];for(let l of txt.split(/\r?\n/)){l=l.replace(/\t+/g,' ').trim();if(!l)continue;let m=l.match(/^(.*?\D)[\s\-–:,.]*(\d{1,3})$/),n,no='';
+ if(m&&m[1].replace(/[\s\-–:,.]/g,'')){n=m[1];no=m[2]}else if((m=l.match(/^(\d{1,3})[\s\-–:,.)]+(.+)$/))){no=m[1];n=m[2]}else n=l;
+ n=n.replace(/^\d+[.)]\s*/,'').replace(/[\s\-–:,.]+$/,'').trim();if(n)out.push({id:uid(),n:n.slice(0,30),no})}return out}
+$('bTeam').onclick=()=>{renderTeam();$('teamBg').classList.add('open')};
+$('pickTeam').onclick=()=>{$('pickBg').classList.remove('open');renderTeam();$('teamBg').classList.add('open')};
+$('teamClose').onclick=()=>{$('teamBg').classList.remove('open');all()};
+$('teamTabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;TID=b.dataset.t;saveTeams();renderTeam();all()};
+$('teamName').onchange=()=>{const v=$('teamName').value.trim();if(v){team().name=v;saveTeams();renderTeam()}};
+$('teamNew').onclick=()=>{const t={id:uid(),name:'Đội mới '+(TEAMS.length+1),players:[]};TEAMS.push(t);TID=t.id;saveTeams();renderTeam();all();$('teamName').focus();$('teamName').select()};
+$('teamDelBtn').onclick=()=>{const b=$('teamDelBtn');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Bấm lần nữa để xóa';setTimeout(()=>{b.dataset.c='';b.textContent='Xóa đội này'},3000);return}
+ b.dataset.c='';b.textContent='Xóa đội này';if(TEAMS.length<2){team().players=[];team().name='Đội của tôi';delete team().seed}else{TEAMS=TEAMS.filter(t=>t.id!==TID);TID=TEAMS[0].id}saveTeams();renderTeam();all();toast('Đã xóa đội')};
+$('plAdd').onclick=()=>{const n=$('plName').value.trim();if(!n){$('plName').focus();toast('Nhập tên cầu thủ');return}team().players.push({id:uid(),n,no:$('plNo').value.trim()});$('plName').value='';$('plNo').value='';saveTeams();renderTeam();$('plName').focus()};
+$('plNo').onkeydown=$('plName').onkeydown=e=>{if(e.key==='Enter')$('plAdd').click()};
+$('plList').addEventListener('change',e=>{const it=e.target.closest('[data-id]'),k=e.target.dataset.k;if(!it||!k)return;const p=team().players.find(p=>p.id===it.dataset.id);if(!p)return;const v=e.target.value.trim();if(k==='n'&&!v){e.target.value=p.n;return}p[k]=v;saveTeams();teamUI()});
+$('plList').addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;const id=e.target.closest('[data-id]').dataset.id,T=team();T.players=T.players.filter(p=>p.id!==id);for(const k in S.assign)if(k.startsWith(TID+'|'))for(const s in S.assign[k])if(S.assign[k][s]===id)S.assign[k][s]=null;saveTeams();renderTeam();all()});
+function bulk(replace){const L=parseLines($('bulk').value);if(!L.length){toast('Chưa có dòng nào để nạp');return}const T=team();if(replace){T.players=L;for(const k in S.assign)if(k.startsWith(TID+'|'))S.assign[k]={}}else T.players.push(...L);delete T.seed;$('bulk').value='';saveTeams();renderTeam();all();toast('Đã nạp '+L.length+' cầu thủ')}
+$('bulkAdd').onclick=()=>bulk(false);
+$('bulkReplace').onclick=()=>bulk(true);
+window.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.sheetbg.open').forEach(b=>b.classList.remove('open'))});
+teamUI();all();
+toast(team().players.length?'Chạm vào cầu thủ để chọn người · Kéo để di chuyển':'Bấm nút Đội để thêm cầu thủ của bạn');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
