@@ -296,17 +296,17 @@ $('bPlay').onclick=play;
 function saved(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}}
 function renderSaved(){
  const L=saved();
- $('savedList').innerHTML=L.length?L.map((s,i)=>`<div class="item"><span>${esc(s.name)}<em>Sơ đồ ${esc(F[s.f]?.name||'')} · ${s.steps.length} bước · ${esc(s.at)}</em></span><button class="dark" data-ld="${i}">Mở</button><button class="gray" data-rm="${i}">Xóa</button></div>`).join(''):'<p style="margin:4px 0">Chưa có tình huống nào được lưu.</p>';
+ $('savedList').innerHTML=L.length?L.map((s,i)=>`<div class="item"><span>${esc(s.name)}<em>Sơ đồ ${esc(F[s.f]?.name||'')} · ${s.steps.length} bước · ${(s.arrows||[]).length} mũi tên · ${esc(s.at)}</em></span><button class="dark" data-ld="${i}">Mở</button><button class="gray" data-rm="${i}">Xóa</button></div>`).join(''):'<p style="margin:4px 0">Chưa có tình huống nào được lưu.</p>';
  $('presetList').innerHTML=Object.keys(F).map(f=>`<div class="item"><span>Sơ đồ ${F[f].name}<em>${F[f].steps.map(s=>s[0]).join(' → ')}</em></span><button class="dark" data-pr="${f}">Mở</button></div>`).join('');
 }
 $('bSave').onclick=()=>{renderSaved();$('saveName').value='';$('saveBg').classList.add('open')};
 $('saveClose').onclick=()=>$('saveBg').classList.remove('open');
 $('saveDo').onclick=()=>{const n=$('saveName').value.trim();if(!n){$('saveName').focus();toast('Nhập tên tình huống trước');return}
  const d=new Date(),at=`${d.getDate()}/${d.getMonth()+1} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
- const L=saved();L.unshift({name:n,at,f:S.f,tid:TID,assign:clone(S.assign),steps:clone(S.steps),arrows:clone(S.arrows)});
+ const L=saved();L.unshift({name:n,at,f:S.f,tid:TID,assign:clone(S.assign),steps:clone(S.steps),cur:S.cur,arrows:clone(S.arrows),opp:S.opp,ball:S.ball,zones:S.zones});
  try{localStorage.setItem(KEY,JSON.stringify(L));toast('Đã lưu: '+n)}catch(e){toast('Thiết bị không cho lưu')}renderSaved();$('saveName').value=''};
 $('savedList').onclick=e=>{const L=saved(),ld=e.target.closest('[data-ld]'),rm=e.target.closest('[data-rm]');
- if(ld){const s=L[+ld.dataset.ld];stop(false);S.f=s.f;if(s.tid&&TEAMS.find(t=>t.id===s.tid)){TID=s.tid;saveTeams()}S.assign={...S.assign,...(s.tid?clone(s.assign):{})};S.steps=clone(s.steps);S.arrows=clone(s.arrows||[]);S.cur=0;ghost=null;all();$('saveBg').classList.remove('open');toast('Đã mở: '+s.name)}
+ if(ld){const s=L[+ld.dataset.ld];stop(false);S.f=s.f;if(s.tid&&TEAMS.find(t=>t.id===s.tid)){TID=s.tid;saveTeams()}S.assign={...S.assign,...(s.tid?clone(s.assign):{})};S.steps=clone(s.steps);S.arrows=clone(s.arrows||[]);S.cur=Math.min(s.cur||0,S.steps.length-1);if('opp' in s)S.opp=s.opp;if('ball' in s)S.ball=s.ball;if('zones' in s)S.zones=s.zones;ghost=null;all();$('saveBg').classList.remove('open');toast('Đã mở: '+s.name)}
  if(rm){L.splice(+rm.dataset.rm,1);try{localStorage.setItem(KEY,JSON.stringify(L))}catch(e){}renderSaved()}};
 $('presetList').onclick=e=>{const b=e.target.closest('[data-pr]');if(!b)return;loadPreset(b.dataset.pr);$('saveBg').classList.remove('open');toast('Đã mở mẫu '+F[S.f].name)};
 $('bReset').onclick=()=>{const p=presetSteps(S.f)[0];Object.assign(st(),{pos:p.pos,opp:p.opp,ball:p.ball});ghost=null;all();$('saveBg').classList.remove('open')};
